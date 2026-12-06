@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "axxess-suite"
+version = "0.1.0"
+description = "AXXESS Suite shared kit: model defaults and chain, later stage and secrets helpers"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+# axxess_suite.models builds Strands models; products that use it already depend on both.
+models = ["strands-agents>=1.0.0", "boto3>=1.34.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+axxess_suite = ["defaults/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

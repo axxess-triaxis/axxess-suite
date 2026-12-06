@@ -1,0 +1,5 @@
+# Inputs for requirements-dev.txt (CI). Regenerate with:
+#   uv pip compile requirements-dev.in --generate-hashes --only-binary :all: --python-version 3.12 --python-platform x86_64-manylinux_2_28 --exclude-newer <7 days ago> -o requirements-dev.txt
+strands-agents
+boto3
+pytest
