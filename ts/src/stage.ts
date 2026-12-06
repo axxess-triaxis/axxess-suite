@@ -48,13 +48,19 @@ export function isProductionIdentifier(value: string | null | undefined): boolea
   return PROD_HOSTS.includes(hostOf(text));
 }
 
+// Code-point order, the same as Python's sorted() in axxess_suite.registry.
+function byCodePoint(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 /** Throw if a non-production stage is configured with any production identifier. */
 export function requireNotProduction(stage: Stage, values: Record<string, string | null | undefined>): void {
   if (stage === "production") return;
   const bad = Object.entries(values)
     .filter(([, value]) => isProductionIdentifier(value))
     .map(([name]) => name)
-    .sort();
+    .sort(byCodePoint);
   if (bad.length > 0) {
     throw new ProductionIdentifierError(`A ${stage} run is configured with production identifiers: ${bad.join(", ")}`);
   }
