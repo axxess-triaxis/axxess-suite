@@ -1,0 +1,36 @@
+name: CI
+
+# The kit tests itself with its own reusable workflow.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    uses: ./.github/workflows/python-ci.yml
+
+  # The TS kit has no dependencies: Node's own test runner runs the .ts files directly.
+  ts-kit:
+    name: ts-kit (node --test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ts
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: models.ts matches defaults/models.json
+        run: node scripts/generate-models.mjs --check
+      - name: Tests
+        run: node --test "test/**/*.test.ts"

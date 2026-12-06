@@ -1,0 +1,24 @@
+{
+  "_comment": "AXXESS Suite model defaults: the single source for the Python kit (axxess_suite.models) and, from v0.2.0, the generated TS kit. Values reproduce callismatic:src/callismatic/models.py as of 2026-12-06.",
+  "groq": {
+    "base_url": "https://api.groq.com/openai/v1",
+    "model_id": "openai/gpt-oss-120b",
+    "fallback_model_id": "openai/gpt-oss-20b",
+    "max_tokens": 2000,
+    "temperature": 0.2
+  },
+  "nebius": {
+    "base_url": "https://api.tokenfactory.nebius.com/v1/",
+    "model_id": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
+    "max_tokens": 8000
+  },
+  "bedrock": {
+    "model_id": "global.anthropic.claude-sonnet-4-6",
+    "temperature": 0.2
+  },
+  "paid_models": {
+    "env": "AXXESS_SUITE_PAID_MODELS",
+    "aliases": ["CALLISMATIC_PAID_FALLBACK", "AXXESS_AI_PAID_PROVIDERS"],
+    "enabled_values": ["1", "true", "yes", "enabled"]
+  }
+}
