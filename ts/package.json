@@ -1,6 +1,6 @@
 {
   "name": "@axxess-suite/kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "AXXESS Suite shared kit for the TypeScript products: model defaults (generated from defaults/models.json), model env vocabulary, NEXT_PUBLIC_ secret guard",
   "type": "module",

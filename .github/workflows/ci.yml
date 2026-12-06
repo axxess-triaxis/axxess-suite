@@ -36,3 +36,12 @@ jobs:
           node scripts/generate-registry.mjs --check
       - name: Tests
         run: node --test "test/**/*.test.ts"
+
+  # next-ci.yml tested on itself, against a dependency-free pnpm fixture. e2e is off (no
+  # Playwright in the fixture); the emulator job runs a Java command to prove that job works.
+  next-ci:
+    uses: ./.github/workflows/next-ci.yml
+    with:
+      working-directory: tests/fixtures/next-app
+      e2e-command: ""
+      emulator-command: java -version
