@@ -30,7 +30,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: models.ts matches defaults/models.json
-        run: node scripts/generate-models.mjs --check
+      - name: Generated files match src/axxess_suite/defaults
+        run: |
+          node scripts/generate-models.mjs --check
+          node scripts/generate-registry.mjs --check
       - name: Tests
         run: node --test "test/**/*.test.ts"
