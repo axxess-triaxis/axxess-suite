@@ -1,6 +1,6 @@
 {
   "name": "@axxess-suite/kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "AXXESS Suite shared kit for the TypeScript products: model defaults (generated from defaults/models.json), model env vocabulary, NEXT_PUBLIC_ secret guard",
   "type": "module",
@@ -11,8 +11,8 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "generate": "node scripts/generate-models.mjs",
-    "check": "node scripts/generate-models.mjs --check",
+    "generate": "node scripts/generate-models.mjs && node scripts/generate-registry.mjs",
+    "check": "node scripts/generate-models.mjs --check && node scripts/generate-registry.mjs --check",
     "test": "node --test \"test/**/*.test.ts\""
   }
 }
