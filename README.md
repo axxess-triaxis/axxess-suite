@@ -4,7 +4,7 @@ The shared kit for the **AXXESS Suite**: AXXESS TRIaxis, Callismatic, Omnidamus,
 Linksmarty, with STILL as the harness (its contract ships as `still-client` from the STILL repo)
 and RepoWatch in CI/CD. Private. Products pin it by tag.
 
-## What is in it (v0.1.0)
+## What is in it (v0.2.0)
 
 | Part | What |
 | --- | --- |
@@ -12,6 +12,7 @@ and RepoWatch in CI/CD. Private. Products pin it by tag.
 | `axxess_suite.defaults` | Reads that file; `paid_models_enabled()`; `env_first()`. Standard library only. |
 | `axxess_suite.models` | `build_model(bedrock_region=..., bedrock_only=False)`: Callismatic's model chain, unchanged, with the region passed explicitly. Needs the `models` extra (`strands-agents`, `boto3`). |
 | `.github/workflows/python-ci.yml` | Reusable Python CI: hash-locked wheels-only install, `src` on `PYTHONPATH`, job named `pytest`. |
+| `ts/` (`@axxess-suite/kit`, v0.2.0) | TS kit for AXXESS, PORT4LLEO and Linksmarty: `models.ts` **generated** from `models.json` (`node ts/scripts/generate-models.mjs`; CI fails if stale), `paidModelsEnabled()`, `groqModelIds()`, `groqMaxTokens()`, and `findPublicSecrets()` (the `NEXT_PUBLIC_` secret guard lifted from PORT4LLEO). No dependencies; plain `.ts` with explicit `.ts` imports (needs `allowImportingTsExtensions`, or a bundler that resolves them). |
 
 ```python
 from axxess_suite.models import build_model
@@ -33,7 +34,7 @@ model = build_model(bedrock_region="us-east-1", bedrock_only=True)    # Omnidamu
 ## Installing in a product
 
 ```
-axxess-suite[models] @ git+https://github.com/axxess-triaxis/axxess-suite@v0.1.0
+axxess-suite[models] @ git+https://github.com/axxess-triaxis/axxess-suite@v0.2.0
 ```
 
 The repo is private, so a product build needs read access: a fine-grained read-only token as a
