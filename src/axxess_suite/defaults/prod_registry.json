@@ -1,0 +1,36 @@
+{
+  "_comment": "Production identifiers for the AXXESS Suite: a staging or development run must never use one. Read by axxess_suite.registry (Python) and ts/src/prodRegistry.ts (generated). Custom domains and Render hosts only, never *.vercel.app. Add a product's production host here when its DNS is decided (founder decisions D6 and D10).",
+  "stage": {
+    "env": "AXXESS_SUITE_STAGE",
+    "values": ["development", "staging", "production"],
+    "default": "development",
+    "aliases": {
+      "prod": "production",
+      "stage": "staging",
+      "dev": "development",
+      "local": "development",
+      "preview": "staging"
+    }
+  },
+  "still": {
+    "prod_bus_name": "still",
+    "staging_bus_name": "still-staging",
+    "prod_bus_arns": ["arn:aws:events:ap-southeast-2:227214487086:event-bus/still"]
+  },
+  "production_hosts": [
+    "landing.triaxisventures.com",
+    "investor.triaxisventures.com",
+    "lite.triaxisventures.com",
+    "suite.triaxisventures.com"
+  ],
+  "staging_hosts": [
+    "axxess-landing-staging.onrender.com",
+    "axxess-investor-staging.onrender.com",
+    "axxess-lite-staging.onrender.com",
+    "port4lleo-staging.onrender.com"
+  ],
+  "pending_production_hosts": {
+    "port4lleo": "No custom domain yet; decided with D6 (Wix DNS) and D10.",
+    "linksmarty": "Not deployed; host decided with R14 and D6."
+  }
+}
