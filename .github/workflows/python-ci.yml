@@ -1,0 +1,67 @@
+name: python-ci (reusable)
+
+# The suite's Python CI, for STILL, Callismatic and Omnidamus (plan step 13). It bakes in the
+# pattern SonarCloud accepts: a hash-locked requirements file installed wheels-only, and the
+# package itself put on PYTHONPATH rather than installed. The job is named "pytest" so RepoWatch's
+# untested-deploy check recognises it.
+#
+#   jobs:
+#     pytest:
+#       uses: axxess-triaxis/axxess-suite/.github/workflows/python-ci.yml@v0.1.0
+#       with:
+#         extra-command: cfn-lint template.yaml
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        default: "3.12"
+      requirements:
+        description: Hash-locked requirements file (uv pip compile --generate-hashes)
+        type: string
+        default: requirements-dev.txt
+      pythonpath:
+        description: Put on PYTHONPATH instead of installing the package
+        type: string
+        default: src
+      pytest-args:
+        type: string
+        default: "-q"
+      extra-command:
+        description: Optional command run after the tests (for example cfn-lint template.yaml)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+          cache-dependency-path: ${{ inputs.requirements }}
+      - name: Install (hash-locked, wheels only)
+        env:
+          REQUIREMENTS: ${{ inputs.requirements }}
+        run: |
+          pip install --require-hashes --only-binary :all: -r "$REQUIREMENTS"
+      - name: Tests
+        env:
+          PYTHONPATH: ${{ inputs.pythonpath }}
+          PYTEST_ARGS: ${{ inputs.pytest-args }}
+        run: |
+          python -m pytest $PYTEST_ARGS
+      - name: Extra check
+        if: inputs.extra-command != ''
+        env:
+          EXTRA: ${{ inputs.extra-command }}
+        run: |
+          bash -c "$EXTRA"

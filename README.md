@@ -1,2 +1,50 @@
 # axxess-suite
-AXXESS Suite shared kit: model defaults, stage and secrets helpers, reusable CI workflows
+
+The shared kit for the **AXXESS Suite**: AXXESS TRIaxis, Callismatic, Omnidamus, PORT4LLEO and
+Linksmarty, with STILL as the harness (its contract ships as `still-client` from the STILL repo)
+and RepoWatch in CI/CD. Private. Products pin it by tag.
+
+## What is in it (v0.1.0)
+
+| Part | What |
+| --- | --- |
+| `src/axxess_suite/defaults/models.json` | The model defaults (Groq chain, Nebius, Bedrock, paid-provider switch). The single source: the TS kit (v0.2.0) is generated from it. |
+| `axxess_suite.defaults` | Reads that file; `paid_models_enabled()`; `env_first()`. Standard library only. |
+| `axxess_suite.models` | `build_model(bedrock_region=..., bedrock_only=False)`: Callismatic's model chain, unchanged, with the region passed explicitly. Needs the `models` extra (`strands-agents`, `boto3`). |
+| `.github/workflows/python-ci.yml` | Reusable Python CI: hash-locked wheels-only install, `src` on `PYTHONPATH`, job named `pytest`. |
+
+```python
+from axxess_suite.models import build_model
+
+model = build_model(bedrock_region="us-west-2")                       # Callismatic today
+model = build_model(bedrock_region="us-east-1", bedrock_only=True)    # Omnidamus today
+```
+
+## Environment names
+
+| Name | Meaning | Old names still read |
+| --- | --- | --- |
+| `GROQ_API_KEY`, `GROQ_MODEL_ID`, `GROQ_FALLBACK_MODEL_ID` (empty drops it), `GROQ_MAX_TOKENS`, `GROQ_BASE_URL` | Free Groq chain | |
+| `NEBIUS_API_KEY`, `NEBIUS_MODEL_ID`, `NEBIUS_BASE_URL`, `NEBIUS_MAX_TOKENS` | Nebius Token Factory | |
+| `BEDROCK_REGION` | Overrides the region the product passes | |
+| `BEDROCK_MODEL_ID` | Bedrock model | `OMNIDAMUS_BEDROCK_MODEL_ID` |
+| `AXXESS_SUITE_PAID_MODELS` (`1`, `true`, `yes`, `enabled`) | Paid providers join after Groq | `CALLISMATIC_PAID_FALLBACK`, `AXXESS_AI_PAID_PROVIDERS` |
+
+## Installing in a product
+
+```
+axxess-suite[models] @ git+https://github.com/axxess-triaxis/axxess-suite@v0.1.0
+```
+
+The repo is private, so a product build needs read access: a fine-grained read-only token as a
+build secret, or a GitHub App token. That choice is open (plan risk "Private dependencies").
+
+## Development
+
+```
+uv pip compile requirements-dev.in --generate-hashes --only-binary :all: --python-version 3.12 \
+  --python-platform x86_64-manylinux_2_28 --exclude-newer <7 days ago> -o requirements-dev.txt
+PYTHONPATH=src pytest
+```
+
+Plan of record: `docs/refactor-survey.md` in `triaxis-private` (steps 7-12 build this repo).
