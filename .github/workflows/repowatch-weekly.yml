@@ -2,9 +2,10 @@ name: RepoWatch weekly
 
 # Plan step 12: every Monday, RepoWatch audits the suite repos and RepoWatch itself, uploads the
 # report, and keeps one open issue labelled `repowatch` up to date with the summary.
-# It runs here, in a private repo, because with REPOWATCH_TOKEN the report holds Dependabot
-# alerts. The token is optional: without it the job's own token reads these public repos, and
-# only the Dependabot alerts show as "not readable".
+# This repo is public, so the report artifact and the issue are public too. Never give
+# REPOWATCH_TOKEN access to Dependabot alerts: the report would publish open vulnerabilities.
+# Without a token the job's own token reads these public repos, and the Dependabot alerts show as
+# "not readable".
 
 on:
   schedule:

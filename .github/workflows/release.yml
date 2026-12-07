@@ -1,0 +1,90 @@
+name: release
+
+# When a v* tag is pushed (or named in a manual run, for a tag that already exists), build the
+# axxess-suite wheel from the tag with the hash-locked setuptools, smoke-test it in a clean venv,
+# and publish it as a GitHub Release with SHA256SUMS. Products pin the wheel by URL and sha256 in
+# their hash-locked, wheels-only requirements (pip cannot hash a git install, and the Lambda base
+# image has no git). A release that already exists is never replaced: products pin its hash.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing vX.Y.Z tag to publish
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check the tag name
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a vX.Y.Z tag: $TAG"; exit 1; }
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Refuse to replace an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::release $TAG already exists; products pin its wheel hash, so it is never replaced"
+            exit 1
+          fi
+      - name: Build the wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/pip" install --require-hashes --only-binary :all: -r requirements-build.txt
+          "$RUNNER_TEMP/build/bin/pip" wheel --no-deps --no-build-isolation -w dist .
+          version="${TAG#v}"
+          test -f "dist/axxess_suite-$version-py3-none-any.whl" || { ls dist; echo "::error::wheel version does not match $TAG"; exit 1; }
+          (cd dist && sha256sum ./*.whl > SHA256SUMS && cat SHA256SUMS)
+      - name: Smoke test the wheel in a clean venv
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install --no-deps --no-index dist/*.whl
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/clean/bin/python" - <<'PY'
+          import axxess_suite
+          from axxess_suite import defaults, registry, stage
+
+          assert "site-packages" in axxess_suite.__file__, axxess_suite.__file__
+          assert defaults.models(), "models.json did not load"
+          assert registry.is_production_identifier("arn:aws:events:ap-southeast-2:227214487086:event-bus/still")
+          assert stage.current_stage() == "development"
+          print("axxess-suite", axxess_suite.__version__, "ok")
+          PY
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(cut -d' ' -f1 dist/SHA256SUMS)
+          whl=$(basename dist/*.whl)
+          {
+            echo "axxess-suite ${TAG#v}: the AXXESS Suite shared kit."
+            echo
+            echo "Pin it in a hash-locked requirements file (add [models] for axxess_suite.models):"
+            echo
+            echo '```'
+            echo "axxess-suite @ https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$whl \\"
+            echo "    --hash=sha256:$sha"
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" dist/*.whl dist/SHA256SUMS
