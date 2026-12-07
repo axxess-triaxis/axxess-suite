@@ -2,8 +2,9 @@ name: RepoWatch weekly
 
 # Plan step 12: every Monday, RepoWatch audits the suite repos and RepoWatch itself, uploads the
 # report, and keeps one open issue labelled `repowatch` up to date with the summary.
-# REPOWATCH_TOKEN is optional: without it the job's own token reads these public repos, and only
-# the Dependabot alerts show as "not readable".
+# It runs here, in a private repo, because with REPOWATCH_TOKEN the report holds Dependabot
+# alerts. The token is optional: without it the job's own token reads these public repos, and
+# only the Dependabot alerts show as "not readable".
 
 on:
   schedule:
@@ -19,7 +20,7 @@ concurrency:
 
 jobs:
   audit:
-    uses: ./.github/workflows/repowatch.yml
+    uses: axxess-triaxis/axxess-workflows/.github/workflows/repowatch.yml@v1.0.0
     permissions:
       contents: read
       pull-requests: read
