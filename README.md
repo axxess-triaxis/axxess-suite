@@ -2,7 +2,7 @@
 
 The shared kit for the **AXXESS Suite**: AXXESS TRIaxis, Callismatic, Omnidamus, PORT4LLEO and
 Linksmarty, with STILL as the harness (its contract ships as `still-client` from the STILL repo)
-and RepoWatch in CI/CD. Private. Products pin it by tag.
+and RepoWatch in CI/CD. Public. Products pin a release wheel by URL and hash.
 
 ## What is in it (v0.6.0)
 
@@ -17,7 +17,7 @@ and RepoWatch in CI/CD. Private. Products pin it by tag.
 | `axxess_suite.secrets` | `load_secret(arn)`, `load_json_secret_into_env(arn, file_keys=..., overwrite=...)`: Callismatic's cold-start secret bootstrap, generalised. Needs `boto3` at runtime. |
 | Reusable workflows | `python-ci.yml`, `next-ci.yml`, `repowatch.yml` and `render-deploy.yml` live in the public [axxess-workflows](https://github.com/axxess-triaxis/axxess-workflows) repo (v1.0.0), because public repos can call reusable workflows only from public repos. They are self-tested there. |
 | `scripts/render_deploy_guard.py` | The guard `render-deploy.yml` runs (step 10): staging never targets a production host, production only targets a registered one, the hook must be `https://api.render.com/deploy/...`. `render-deploy.yml` checks this repo out at its `suite-ref` with the caller's read-only `suite-token`. |
-| `.github/workflows/repowatch-weekly.yml` | Every Monday: axxess-workflows' `repowatch.yml` on the six suite repos and RepoWatch, then one open issue labelled `repowatch` is updated with the summary. Optional `REPOWATCH_TOKEN` secret. |
+| `.github/workflows/repowatch-weekly.yml` | Every Monday: axxess-workflows' `repowatch.yml` on the six suite repos and RepoWatch, then one open issue labelled `repowatch` is updated with the summary. This repo is public, so the report is too: give `REPOWATCH_TOKEN`, if ever set, no access to Dependabot alerts. |
 | `ts/` (`@axxess-suite/kit`, v0.3.0): `prodRegistry.ts` (generated) and `stage.ts` (`currentStage`, `isProductionIdentifier`, `requireNotProduction`, `sideEffectsAllowed`) | Same rules as the Python modules. |
 | `ts/` (`@axxess-suite/kit`, since v0.2.0) | TS kit for AXXESS, PORT4LLEO and Linksmarty: `models.ts` **generated** from `models.json` (`node ts/scripts/generate-models.mjs`; CI fails if stale), `paidModelsEnabled()`, `groqModelIds()`, `groqMaxTokens()`, and `findPublicSecrets()` (the `NEXT_PUBLIC_` secret guard lifted from PORT4LLEO). No dependencies; plain `.ts` with explicit `.ts` imports (needs `allowImportingTsExtensions`, or a bundler that resolves them). |
 
@@ -40,12 +40,16 @@ model = build_model(bedrock_region="us-east-1", bedrock_only=True)    # Omnidamu
 
 ## Installing in a product
 
+Each `v*` tag has a GitHub Release with the wheel and `SHA256SUMS` (`.github/workflows/release.yml`).
+Pin the wheel by URL and hash, so hash-locked, wheels-only installs (and images without git) work;
+the release notes give the exact line:
+
 ```
-axxess-suite[models] @ git+https://github.com/axxess-triaxis/axxess-suite@v0.6.0
+axxess-suite[models] @ https://github.com/axxess-triaxis/axxess-suite/releases/download/v0.6.0/axxess_suite-0.6.0-py3-none-any.whl     --hash=sha256:<from SHA256SUMS>
 ```
 
-The repo is private, so a product build needs read access: a fine-grained read-only token as a
-build secret, or a GitHub App token. That choice is open (plan risk "Private dependencies").
+An existing release is never replaced, because products pin its hash. For a tag pushed before
+the workflow existed, run it by hand with the tag name.
 
 ## Development
 
