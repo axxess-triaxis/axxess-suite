@@ -5,6 +5,8 @@ name: release
 # and publish it as a GitHub Release with SHA256SUMS. Products pin the wheel by URL and sha256 in
 # their hash-locked, wheels-only requirements (pip cannot hash a git install, and the Lambda base
 # image has no git). A release that already exists is never replaced: products pin its hash.
+# The build lock comes from this workflow's own checkout, not the tag, so tags made before the lock
+# existed (v0.6.0) still build.
 on:
   push:
     tags: ["v*"]
@@ -34,9 +36,16 @@ jobs:
       - name: Check the tag name
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a vX.Y.Z tag: $TAG"; exit 1; }
-      - uses: actions/checkout@v7
+      - name: Check out the workflow revision (for the build lock)
+        uses: actions/checkout@v7
+        with:
+          path: workflow
+          persist-credentials: false
+      - name: Check out the tag
+        uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ env.TAG }}
+          path: tag
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -52,8 +61,8 @@ jobs:
       - name: Build the wheel
         run: |
           python -m venv "$RUNNER_TEMP/build"
-          "$RUNNER_TEMP/build/bin/pip" install --require-hashes --only-binary :all: -r requirements-build.txt
-          "$RUNNER_TEMP/build/bin/pip" wheel --no-deps --no-build-isolation -w dist .
+          "$RUNNER_TEMP/build/bin/pip" install --require-hashes --only-binary :all: -r workflow/requirements-build.txt
+          "$RUNNER_TEMP/build/bin/pip" wheel --no-deps --no-build-isolation -w dist ./tag
           version="${TAG#v}"
           test -f "dist/axxess_suite-$version-py3-none-any.whl" || { ls dist; echo "::error::wheel version does not match $TAG"; exit 1; }
           (cd dist && sha256sum ./*.whl > SHA256SUMS && cat SHA256SUMS)
