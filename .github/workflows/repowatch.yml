@@ -1,0 +1,173 @@
+name: repowatch (reusable)
+
+# RepoWatch in the suite's CI/CD (plan step 12). Audits repos for open Dependabot alerts, untested
+# deploys, stale PRs, conflict merges, possible PII and repo sprawl, then uploads the JSON + HTML
+# report and a Markdown summary as an artifact. Report-only by default; fail-on turns it into a gate.
+#
+#   jobs:
+#     repowatch:
+#       uses: axxess-triaxis/axxess-suite/.github/workflows/repowatch.yml@v0.5.0
+#       permissions:
+#         contents: read
+#         pull-requests: read
+#         actions: read
+#         checks: read
+#       with:
+#         repos: my-service
+#         fail-on: dependabot:high,pii,untested_deploys
+#
+# RepoWatch runs from a checkout pinned by commit SHA; nothing is pip-installed (it has no
+# dependencies). The job's GITHUB_TOKEN reads public repos and its own repo. Dependabot alerts on
+# other repos need the optional `token` secret (read access plus Dependabot alerts); without it
+# they show as a warning, not a finding.
+
+on:
+  workflow_call:
+    inputs:
+      org:
+        description: GitHub org or user to audit (default the caller's owner)
+        type: string
+        default: ""
+      repos:
+        description: Space-separated repo names ("" audits every active, non-fork repo)
+        type: string
+        default: ""
+      fail-on:
+        description: Comma-separated gate rules, for example dependabot:high,pii ("" only reports)
+        type: string
+        default: ""
+      repowatch-ref:
+        description: RepoWatch commit to run (main after PR 5, with --fail-on and pytest detection)
+        type: string
+        default: e2b7828b735d033ecb27a0086911ce2279728698
+      python-version:
+        type: string
+        default: "3.12"
+      artifact-name:
+        type: string
+        default: repowatch-report
+      retention-days:
+        type: number
+        default: 30
+    secrets:
+      token:
+        description: Optional token that can read the audited repos and their Dependabot alerts
+        required: false
+
+# No workflow-level permissions: in a called workflow they would narrow every job to them. The
+# job asks for exactly what the checks read; the caller must grant at least this.
+jobs:
+  repowatch:
+    name: repowatch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
+    steps:
+      - name: Check out RepoWatch
+        uses: actions/checkout@v7
+        with:
+          repository: axxess-triaxis/RepoWatch
+          ref: ${{ inputs.repowatch-ref }}
+          path: .repowatch
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Audit
+        env:
+          GH_TOKEN: ${{ secrets.token || github.token }}
+          ORG: ${{ inputs.org || github.repository_owner }}
+          REPOS: ${{ inputs.repos }}
+          PYTHONPATH: .repowatch/src
+        run: |
+          mkdir -p repowatch-report
+          read -ra repo_list <<< "$REPOS"
+          if [ "${#repo_list[@]}" -gt 0 ]; then
+            python -m repowatch.cli "$ORG" --repos "${repo_list[@]}" --out repowatch-report/repowatch_report
+          else
+            python -m repowatch.cli "$ORG" --out repowatch-report/repowatch_report
+          fi
+      - name: Summary
+        env:
+          PYTHONPATH: .repowatch/src
+          REPOWATCH_REF: ${{ inputs.repowatch-ref }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from repowatch.gate import RULES, evaluate
+
+          report = json.loads(Path("repowatch-report/repowatch_report.json").read_text())
+          findings = evaluate(report, {rule: None for rule in RULES})
+          # A check that could not run is not a finding (the gate ignores it), but the reader
+          # must see it, or a failed check reads as a clean one.
+          def failed(name, check, result):
+              error = " ".join(str((result or {}).get("error") or "").split())
+              return f"{name}: {check} check failed: {error[:200]}" if error else None
+
+          warnings = []
+          for repo in report.get("repos", []):
+              name = repo.get("repo", "?")
+              dep = repo.get("dependabot", {})
+              if dep.get("access_denied"):
+                  warnings.append(f"{name}: Dependabot alerts not readable with this token")
+              elif dep.get("dependabot_disabled"):
+                  warnings.append(f"{name}: Dependabot alerts not enabled")
+              else:
+                  warnings.append(failed(name, "dependabot", dep))
+              for check in ("stale_prs", "conflict_merges", "untested_deploys", "pii"):
+                  warnings.append(failed(name, check, repo.get(check)))
+          warnings.append(failed(report.get("org", "?"), "sprawl", report.get("sprawl")))
+          warnings = [w for w in warnings if w]
+
+          lines = [
+              f"## RepoWatch: {report.get('org')}",
+              "",
+              f"{report.get('repos_scanned')} repos scanned at {report.get('generated_at')}, "
+              f"RepoWatch `{os.environ['REPOWATCH_REF'][:7]}`.",
+              "",
+              f"### Findings ({len(findings)})",
+              "",
+          ]
+          lines += [f"- {line}" for line in findings] or ["None."]
+          if warnings:
+              lines += ["", f"### Warnings ({len(warnings)})", ""]
+              lines += [f"- {line}" for line in warnings]
+          lines += ["", "The full report is the `repowatch_report.html` file in the run's artifact."]
+          text = "\n".join(lines) + "\n"
+          Path("repowatch-report/summary.md").write_text(text)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write(text)
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: repowatch-report/
+          retention-days: ${{ inputs.retention-days }}
+          if-no-files-found: error
+      - name: Gate
+        if: inputs.fail-on != ''
+        env:
+          PYTHONPATH: .repowatch/src
+          FAIL_ON: ${{ inputs.fail-on }}
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          from repowatch.gate import evaluate, parse_fail_on
+
+          spec = os.environ["FAIL_ON"]
+          report = json.loads(Path("repowatch-report/repowatch_report.json").read_text())
+          violations = evaluate(report, parse_fail_on(spec))
+          if not violations:
+              print(f"Gate passed ({spec}).")
+              sys.exit(0)
+          print(f"Gate failed ({spec}):")
+          for line in violations:
+              print(f"  - {line}")
+          sys.exit(1)
+          PY

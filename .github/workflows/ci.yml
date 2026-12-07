@@ -45,3 +45,18 @@ jobs:
       working-directory: tests/fixtures/next-app
       e2e-command: ""
       emulator-command: java -version
+
+  # repowatch.yml tested on the suite itself, with a gate that should pass, so the audit, the
+  # summary, the artifact and the gate step all run on every PR.
+  repowatch:
+    uses: ./.github/workflows/repowatch.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
+    with:
+      repos: axxess-suite
+      fail-on: conflict_merges
+      artifact-name: repowatch-report-ci
+      retention-days: 7

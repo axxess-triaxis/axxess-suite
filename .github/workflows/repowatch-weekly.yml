@@ -1,0 +1,61 @@
+name: RepoWatch weekly
+
+# Plan step 12: every Monday, RepoWatch audits the suite repos and RepoWatch itself, uploads the
+# report, and keeps one open issue labelled `repowatch` up to date with the summary.
+# REPOWATCH_TOKEN is optional: without it the job's own token reads these public repos, and only
+# the Dependabot alerts show as "not readable".
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repowatch-weekly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    uses: ./.github/workflows/repowatch.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
+    with:
+      org: axxess-triaxis
+      repos: AXXESSTRIAXIS callismatic Omnidamus STILL port4lleo Linksmarty RepoWatch
+      retention-days: 90
+    secrets:
+      token: ${{ secrets.REPOWATCH_TOKEN }}
+
+  issue:
+    name: open or update the issue
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: repowatch-report
+          path: repowatch-report
+      - name: Open or update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          { cat repowatch-report/summary.md; echo; echo "Run and artifact: $RUN_URL"; } > body.md
+          gh label create repowatch --color 1d76db --description "Weekly RepoWatch audit" --force
+          number=$(gh issue list --label repowatch --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+            gh issue comment "$number" --body "Updated by $RUN_URL"
+          else
+            gh issue create --title "RepoWatch weekly audit" --label repowatch --body-file body.md
+          fi
