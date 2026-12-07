@@ -54,14 +54,18 @@ on:
         description: Optional token that can read the audited repos and their Dependabot alerts
         required: false
 
-permissions:
-  contents: read
-
+# No workflow-level permissions: in a called workflow they would narrow every job to them. The
+# job asks for exactly what the checks read; the caller must grant at least this.
 jobs:
   repowatch:
     name: repowatch
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
     steps:
       - name: Check out RepoWatch
         uses: actions/checkout@v7
@@ -99,13 +103,26 @@ jobs:
 
           report = json.loads(Path("repowatch-report/repowatch_report.json").read_text())
           findings = evaluate(report, {rule: None for rule in RULES})
+          # A check that could not run is not a finding (the gate ignores it), but the reader
+          # must see it, or a failed check reads as a clean one.
+          def failed(name, check, result):
+              error = " ".join(str((result or {}).get("error") or "").split())
+              return f"{name}: {check} check failed: {error[:200]}" if error else None
+
           warnings = []
           for repo in report.get("repos", []):
+              name = repo.get("repo", "?")
               dep = repo.get("dependabot", {})
               if dep.get("access_denied"):
-                  warnings.append(f"{repo['repo']}: Dependabot alerts not readable with this token")
+                  warnings.append(f"{name}: Dependabot alerts not readable with this token")
               elif dep.get("dependabot_disabled"):
-                  warnings.append(f"{repo['repo']}: Dependabot alerts not enabled")
+                  warnings.append(f"{name}: Dependabot alerts not enabled")
+              else:
+                  warnings.append(failed(name, "dependabot", dep))
+              for check in ("stale_prs", "conflict_merges", "untested_deploys", "pii"):
+                  warnings.append(failed(name, check, repo.get(check)))
+          warnings.append(failed(report.get("org", "?"), "sprawl", report.get("sprawl")))
+          warnings = [w for w in warnings if w]
 
           lines = [
               f"## RepoWatch: {report.get('org')}",
