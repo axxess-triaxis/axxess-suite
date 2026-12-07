@@ -1,6 +1,7 @@
 name: CI
 
-# The kit tests itself with its own reusable workflow.
+# The kit's Python tests run on the suite's shared python-ci.yml, which lives in the public
+# axxess-workflows repo with the other reusable workflows (and is self-tested there).
 on:
   push:
     branches: [main]
@@ -15,7 +16,7 @@ concurrency:
 
 jobs:
   pytest:
-    uses: ./.github/workflows/python-ci.yml
+    uses: axxess-triaxis/axxess-workflows/.github/workflows/python-ci.yml@v1.0.0
 
   # The TS kit has no dependencies: Node's own test runner runs the .ts files directly.
   ts-kit:
@@ -36,27 +37,3 @@ jobs:
           node scripts/generate-registry.mjs --check
       - name: Tests
         run: node --test "test/**/*.test.ts"
-
-  # next-ci.yml tested on itself, against a dependency-free pnpm fixture. e2e is off (no
-  # Playwright in the fixture); the emulator job runs a Java command to prove that job works.
-  next-ci:
-    uses: ./.github/workflows/next-ci.yml
-    with:
-      working-directory: tests/fixtures/next-app
-      e2e-command: ""
-      emulator-command: java -version
-
-  # repowatch.yml tested on the suite itself, with a gate that should pass, so the audit, the
-  # summary, the artifact and the gate step all run on every PR.
-  repowatch:
-    uses: ./.github/workflows/repowatch.yml
-    permissions:
-      contents: read
-      pull-requests: read
-      actions: read
-      checks: read
-    with:
-      repos: axxess-suite
-      fail-on: conflict_merges
-      artifact-name: repowatch-report-ci
-      retention-days: 7
