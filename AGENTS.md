@@ -18,8 +18,8 @@ The shared kit for the AXXESS Suite (AXXESS TRIaxis, Callismatic, Omnidamus, POR
 ```bash
 pip install -r requirements-dev.txt
 PYTHONPATH=src python -m pytest -q
-cd ts && node scripts/generate-models.mjs --check && node scripts/generate-registry.mjs --check
-cd ts && node --test "test/**/*.test.ts"
+(cd ts && node scripts/generate-models.mjs --check && node scripts/generate-registry.mjs --check)
+(cd ts && node --test "test/**/*.test.ts")
 ```
 
 ## CI
