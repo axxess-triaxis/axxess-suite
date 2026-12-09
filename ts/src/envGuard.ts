@@ -11,10 +11,10 @@
  * Messages name the variable and the kind of secret, never the value.
  *
  * Token prefixes match anywhere in the value, not only at its start, so a value pasted with a
- * prefix (`Bearer ghp_...`, `token=sbp_...`) is still caught. The lookbehind keeps a prefix from
- * matching in the middle of a longer word.
+ * prefix (`Bearer ghp_...`, `token=sbp_...`) is still caught. The prefix must start a word (`\b`), so
+ * it never matches inside a longer identifier such as `release_ghp_...`.
  */
-const TOKEN = (prefix: string, body: string) => new RegExp(`(?<![A-Za-z0-9])${prefix}${body}`);
+const TOKEN = (prefix: string, body: string) => new RegExp(String.raw`\b` + prefix + body);
 
 const SECRET_SHAPES: [(value: string) => boolean, string][] = [
   [matches(TOKEN("sbp_", "[A-Za-z0-9]{20,}")), "a Supabase personal access token"],

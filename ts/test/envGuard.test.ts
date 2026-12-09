@@ -61,6 +61,7 @@ describe("findPublicSecrets", () => {
         NEXT_PUBLIC_ANON_ROLE_FIRST: jwt({ role: "anon", iss: "supabase" }),
         NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co",
         NEXT_PUBLIC_APP_NAME: "github_patterns_and_ghp_notes",
+        NEXT_PUBLIC_BUILD_ID: "release_ghp_" + "a".repeat(40),
         SUPABASE_SECRET_KEY: fake("sb_secret_"),
         SUPABASE_SERVICE_ROLE_KEY: jwt({ role: "service_role" }),
         GITHUB_APP_PRIVATE_KEY: "-----BEGIN RSA PRIVATE KEY-----",
