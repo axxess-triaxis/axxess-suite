@@ -9,21 +9,61 @@
  *   if (leaks.length) throw new Error(`Refusing to build: ${leaks.join("; ")}`);
  *
  * Messages name the variable and the kind of secret, never the value.
+ *
+ * Token prefixes match anywhere in the value, not only at its start, so a value pasted with a
+ * prefix (`Bearer ghp_...`, `token=sbp_...`) is still caught. The lookbehind keeps a prefix from
+ * matching in the middle of a longer word.
  */
-const SECRET_SHAPES: [RegExp, string][] = [
-  [/^sbp_/, "a Supabase personal access token"],
-  [/^sb_secret_/, "a Supabase secret key"],
-  [/^eyJ[\w-]+\.[\w-]*(cm9sZSI6InNlcnZpY2Vfcm9sZ|InJvbGUiOiJzZXJ2aWNlX3JvbGUi)/, "a Supabase service_role JWT"],
-  [/^gh[pousr]_|^github_pat_/, "a GitHub token"],
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, "a private key"],
+const TOKEN = (prefix: string, body: string) => new RegExp(`(?<![A-Za-z0-9])${prefix}${body}`);
+
+const SECRET_SHAPES: [(value: string) => boolean, string][] = [
+  [matches(TOKEN("sbp_", "[A-Za-z0-9]{20,}")), "a Supabase personal access token"],
+  [matches(TOKEN("sb_secret_", "[A-Za-z0-9_-]{16,}")), "a Supabase secret key"],
+  [hasServiceRoleJwt, "a Supabase service_role JWT"],
+  [
+    (v) => TOKEN("gh[pousr]_", "[A-Za-z0-9]{36,}").test(v) || TOKEN("github_pat_", "[A-Za-z0-9_]{22,}").test(v),
+    "a GitHub token",
+  ],
+  [matches(/-----BEGIN [A-Z ]*PRIVATE KEY-----/), "a private key"],
 ];
+
+function matches(re: RegExp): (value: string) => boolean {
+  return (value) => re.test(value);
+}
+
+// header.payload.signature, each base64url; the header of any JWT starts with `eyJ` (`{"`).
+const JWT = /(?<![\w-])eyJ[\w-]*\.([\w-]+)\.[\w-]*/g;
+
+/** True when any JWT in the value carries `"role": "service_role"` in its payload. */
+function hasServiceRoleJwt(value: string): boolean {
+  for (const m of value.matchAll(JWT)) {
+    const payload = decodeJwtPayload(m[1] ?? "");
+    if (payload && payload.role === "service_role") return true;
+  }
+  return false;
+}
+
+/** The decoded payload object, or null for anything that is not base64url-encoded JSON. */
+function decodeJwtPayload(segment: string): Record<string, unknown> | null {
+  try {
+    const b64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export function findPublicSecrets(env: Record<string, string | undefined>): string[] {
   const problems: string[] = [];
   for (const [name, value] of Object.entries(env)) {
     if (!name.startsWith("NEXT_PUBLIC_") || !value) continue;
-    for (const [re, what] of SECRET_SHAPES) {
-      if (re.test(value.trim())) problems.push(`${name} looks like ${what}`);
+    for (const [looksLike, what] of SECRET_SHAPES) {
+      if (looksLike(value.trim())) problems.push(`${name} looks like ${what}`);
     }
   }
   return problems;
