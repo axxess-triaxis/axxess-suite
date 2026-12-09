@@ -1,0 +1,13 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+version: 1
+
+site:
+  title: AXXESS Suite
+  structure:
+    - type: space
+      key: space-axxess-suite
+      title: axxess-suite
+      path: axxess-suite
+      default: true
+      content:
+        directory: ./
