@@ -56,6 +56,21 @@ describe("findPublicSecrets", () => {
     );
   });
 
+  it("decodes a JWT joined to a name, and judges it by its role", () => {
+    assert.deepEqual(
+      findPublicSecrets({
+        NEXT_PUBLIC_A: `KEY_${jwt({ role: "service_role", iss: "supabase" })}`,
+        NEXT_PUBLIC_B: `abc${jwt({ iss: "supabase", role: "service_role" })}`,
+        NEXT_PUBLIC_ANON: `KEY_${jwt({ role: "anon", iss: "supabase" })}`,
+        NEXT_PUBLIC_TEXT: "see_eyJ.docs.page",
+      }),
+      [
+        "NEXT_PUBLIC_A looks like a Supabase service_role JWT",
+        "NEXT_PUBLIC_B looks like a Supabase service_role JWT",
+      ],
+    );
+  });
+
   it("does not match a prefix inside a longer word", () => {
     assert.deepEqual(findPublicSecrets({ NEXT_PUBLIC_A: "xghp_" + "a".repeat(40), NEXT_PUBLIC_B: "9sbp_" + "a".repeat(40) }), []);
   });

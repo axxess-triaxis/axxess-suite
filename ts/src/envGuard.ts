@@ -35,7 +35,9 @@ function matches(re: RegExp): (value: string) => boolean {
 }
 
 // header.payload.signature, each base64url; the header of any JWT starts with `eyJ` (`{"`).
-const JWT = /(?<![\w-])eyJ[\w-]*\.([\w-]+)\.[\w-]*/g;
+// No boundary before `eyJ`: a JWT joined to anything (`KEY_eyJ...`) is still decoded, and the
+// decoded `role` decides, so a stray `eyJ` inside other text cannot raise a false finding.
+const JWT = /eyJ[\w-]*\.([\w-]+)\.[\w-]*/g;
 
 /** True when any JWT in the value carries `"role": "service_role"` in its payload. */
 function hasServiceRoleJwt(value: string): boolean {
