@@ -41,6 +41,25 @@ describe("findPublicSecrets", () => {
     );
   });
 
+  it("flags tokens joined to a name by an underscore (fails closed)", () => {
+    assert.deepEqual(
+      findPublicSecrets({
+        NEXT_PUBLIC_A: `KEY_${fake("ghp_")}`,
+        NEXT_PUBLIC_B: `MY_${fake("sbp_")}`,
+        NEXT_PUBLIC_C: "release_ghp_" + "a".repeat(40),
+      }),
+      [
+        "NEXT_PUBLIC_A looks like a GitHub token",
+        "NEXT_PUBLIC_B looks like a Supabase personal access token",
+        "NEXT_PUBLIC_C looks like a GitHub token",
+      ],
+    );
+  });
+
+  it("does not match a prefix inside a longer word", () => {
+    assert.deepEqual(findPublicSecrets({ NEXT_PUBLIC_A: "xghp_" + "a".repeat(40), NEXT_PUBLIC_B: "9sbp_" + "a".repeat(40) }), []);
+  });
+
   it("flags a service_role JWT whatever the order of its payload fields", () => {
     for (const payload of [
       { iss: "supabase", ref: "abc", role: "service_role", iat: 1, exp: 2 },
@@ -61,7 +80,6 @@ describe("findPublicSecrets", () => {
         NEXT_PUBLIC_ANON_ROLE_FIRST: jwt({ role: "anon", iss: "supabase" }),
         NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co",
         NEXT_PUBLIC_APP_NAME: "github_patterns_and_ghp_notes",
-        NEXT_PUBLIC_BUILD_ID: "release_ghp_" + "a".repeat(40),
         SUPABASE_SECRET_KEY: fake("sb_secret_"),
         SUPABASE_SERVICE_ROLE_KEY: jwt({ role: "service_role" }),
         GITHUB_APP_PRIVATE_KEY: "-----BEGIN RSA PRIVATE KEY-----",
