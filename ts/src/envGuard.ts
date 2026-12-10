@@ -11,10 +11,13 @@
  * Messages name the variable and the kind of secret, never the value.
  *
  * Token prefixes match anywhere in the value, not only at its start, so a value pasted with a
- * prefix (`Bearer ghp_...`, `token=sbp_...`) is still caught. The prefix must start a word (`\b`), so
- * it never matches inside a longer identifier such as `release_ghp_...`.
+ * prefix (`Bearer ghp_...`, `token=sbp_...`, `KEY_ghp_...`) is still caught. The prefix may follow
+ * anything but a letter or digit, so an underscore-joined paste counts too. That fails closed: a
+ * public value such as `release_ghp_<36+ letters or digits>` is refused as well, but the build
+ * error names the variable and the fix is a rename, while a missed token ships to every browser.
+ * The minimum body lengths keep ordinary words (`github_patterns`) from matching.
  */
-const TOKEN = (prefix: string, body: string) => new RegExp(String.raw`\b` + prefix + body);
+const TOKEN = (prefix: string, body: string) => new RegExp(String.raw`(?<![A-Za-z0-9])` + prefix + body);
 
 const SECRET_SHAPES: [(value: string) => boolean, string][] = [
   [matches(TOKEN("sbp_", "[A-Za-z0-9]{20,}")), "a Supabase personal access token"],
